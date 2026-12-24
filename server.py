@@ -13,8 +13,10 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
+import components
 import localenv  # noqa: F401  (loads .env.local)
 
 ROOT = Path(__file__).resolve().parent
@@ -61,17 +63,19 @@ def tailscale_ip():
 
 def start_coding():
     """OpenCode, only on this computer, with configuration and sessions separate from your own."""
-    program = shutil.which("opencode.cmd" if os.name == "nt" else "opencode")
-    if listening(4096) or not program:
-        if not program:
-            print("Coding is off: OpenCode is not installed (npm install -g @opencode/cli).")
+    if listening(4096):
+        return
+    program = components.ensure_opencode()
+    if not program:
+        print("Coding is off: OpenCode could not be installed (Node.js 20+ is required).")
         return
     config = STATE / "config" / "opencode"
     for folder in (config, STATE / "data", STATE / "cache", ROOT.parent / "coding-workspace"):
         folder.mkdir(parents=True, exist_ok=True)
-    if not (STATE / "node_modules" / "@playwright" / "mcp").exists() and shutil.which("npm"):
-        print("Installing the browser control...", flush=True)
-        subprocess.run([shutil.which("npm"), "install", "--prefix", str(STATE), "@playwright/mcp"], check=False)
+    try:
+        components.ensure_browser()
+    except Exception as exc:
+        print("Agent browser not installed:", exc, flush=True)
     token, password = secrets.token_hex(32), secrets.token_hex(32)
     text = (ROOT / "coding" / "opencode.jsonc").read_text(encoding="utf-8")
     # The project's configuration has the paths of one specific computer: here they become yours.
@@ -113,6 +117,7 @@ def main():
     if listening(8095):
         print("Server already running.")
         return 0
+    components.extend_path()
     dependencies()
     try:
         import keepawake
@@ -127,10 +132,16 @@ def main():
             print("Nessun modello locale avviato: scegli un fornitore nell'app o esegui 'private-agent model'.")
     except Exception as exc:
         print("Modello locale non avviato:", exc)
-    try:
-        start_coding()
-    except Exception as exc:
-        print("Coding not started:", exc)
+
+    # OpenCode, browser and voice in the background: the chat opens right away, also during the first install.
+    def background(name, start):
+        try:
+            start()
+        except Exception as exc:
+            print(f"{name} not started:", exc, flush=True)
+
+    for name, start in (("Coding", start_coding), ("Voice", lambda: components.start_voice(STATE))):
+        threading.Thread(target=background, args=(name, start), daemon=True).start()
     address = tailscale_ip()
     if not address:
         print("Tailscale is not connected: for now it only works on this computer.")

@@ -16,6 +16,10 @@ The server keeps running after you close the window, so the phone can still reac
 The computer is kept awake while the app is open. To turn that off, put `{"keepAwake": false}` in
 `~/.private-agent/desktop.json`.
 
+## Installed by itself
+On first launch (in the background, needs internet) the server installs: Node 22 if missing, OpenCode, the
+browser control (plus Chromium if there is no Chrome) and the local voice with its models (a few GB).
+
 ## Windows
     powershell -ExecutionPolicy Bypass -File scripts\build-desktop.ps1
 
@@ -29,5 +33,4 @@ Creates a systemd service that starts at boot, restarts on failure and prevents 
 Commands: `private-agent status | logs | restart | stop | url | model --url LINK.gguf`.
 
 ## Known limits
-- Dictation and voice need the voice service (`voice_service.py`), currently set up on Windows only.
 - Builds are not signed: Windows and macOS ask for confirmation the first time you open them.

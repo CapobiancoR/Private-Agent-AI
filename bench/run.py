@@ -204,7 +204,9 @@ def run(server, name, limit=900):
                     for part in message.get("content") or []:
                         if part.get("id") == (request.get("source") or {}).get("id"):
                             data = (part.get("state") or {}).get("input") or {}
-                allow = modes.approve("auto", request["action"], request.get("resources", []), data, WORK / "partenza", [str(WORK)])
+                allow = (
+                    modes.decide("auto", request["action"], request.get("resources", []), data, WORK / "partenza", [str(WORK)]) == "once"
+                )
                 if not allow:
                     refused.append((request["action"], str(data)[:150]))
                 try:

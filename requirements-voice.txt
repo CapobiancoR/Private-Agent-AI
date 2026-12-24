@@ -1,0 +1,4 @@
+onnx-asr[cpu,hub]
+pocket-tts
+numpy
+tokenizers>=0.21,<1

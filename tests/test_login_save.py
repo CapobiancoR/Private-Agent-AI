@@ -20,7 +20,7 @@ class LoginSaveTest(unittest.TestCase):
 
     def test_never_auto_approved(self):
         for mode in modes.MODES:
-            self.assertFalse(modes.approve(mode, "web_login_save", ["*"], {"site": "apple.com"}, "C:\\p"))
+            self.assertIsNone(modes.decide(mode, "web_login_save", ["*"], {"site": "apple.com"}, "C:\\p"))
 
     def test_vault_roundtrip(self):
         with tempfile.TemporaryDirectory() as folder:

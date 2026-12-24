@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlsplit
 
+import components
 import memory_store
 import projects_index
 import vault
@@ -413,8 +414,7 @@ def main():
         [
             "node",
             str(CLI),
-            "--browser",
-            os.environ.get("PRIVATE_AGENT_BROWSER") or ("msedge" if os.name == "nt" else "chrome"),
+            *components.browser_arguments(),
             "--caps",
             "vision",
             "--user-data-dir",

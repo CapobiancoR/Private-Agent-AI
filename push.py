@@ -61,11 +61,11 @@ def _send(config, token, payload):
         ).raise_for_status()
 
 
-def notify(ok, conversation="", send=_send):
+def notify(ok, conversation="", send=_send, body=""):
     if not enabled():
         return 0
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    body = "The answer is ready." if ok else "The answer was interrupted."
+    body = body or "The answer is ready." if ok else "The answer was interrupted."
     payload = {"aps": {"alert": {"title": "Private Agent", "body": body}, "sound": "default"}, "conversation": conversation}
     sent = 0
     for token in devices():

@@ -19,11 +19,11 @@ type Permission = { id: string; action: string; resources: string[]; folder?: st
 type Mode = 'manuale' | 'auto' | 'libera';
 const MODES: { id: Mode; label: string; note: string }[] = [
   { id: 'manuale', label: 'Manual', note: 'Every action waits for your yes.' },
-  { id: 'auto', label: 'Auto', note: 'Proceeds on its own; asks only for critical actions.' },
+  { id: 'auto', label: 'Auto', note: 'Never asks; rejects destructive actions on its own.' },
   { id: 'libera', label: 'No confirmations', note: 'Also approves critical actions, even with the app closed.' },
 ];
 type Live = { title: string; detail: string; note: string; seconds: number; total: number };
-type State = { live?: Live | null; mode: Mode; busy: boolean; items: Item[]; permissions: Permission[] };
+type State = { browser?: boolean; live?: Live | null; mode: Mode; busy: boolean; items: Item[]; permissions: Permission[] };
 
 const ACTIONS: Record<string, string> = {
   shell: 'Run this command on the PC?',
@@ -169,7 +169,7 @@ export function CodingScreen({ server, markdown, initial, onClose }: { server: s
       refresh.current();
     });
     if (next !== 'libera') { void apply(); return; }
-    Alert.alert('Without confirmations?', 'Qwen will be able to delete files, install programs and act on sites without asking you, even if a web page tricks it. Applies to this session until you change it.', [
+    Alert.alert('Without confirmations?', 'Qwen will be able to delete files, install programs and act on sites without asking you, even if a web page tricks it. Applies to this session and new ones, until you change it.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Turn on', style: 'destructive', onPress: () => void apply() },
     ]);
@@ -189,7 +189,10 @@ export function CodingScreen({ server, markdown, initial, onClose }: { server: s
             <Text numberOfLines={1} style={styles.caption}>{session ? `${session.project} · ${busy ? 'working…' : 'waiting'}` : 'Qwen with OpenCode on your PC'}</Text>
           </View>
           {busy ? <ActivityIndicator color={C.accent} style={styles.headerIcon} /> : null}
-          {key ? <Pressable onPress={() => setBrowser(true)} hitSlop={8} style={styles.headerIcon} accessibilityLabel="Open the PC's browser"><Feather name="globe" size={20} color={C.muted} /></Pressable> : <View style={styles.headerIcon} />}
+          {key ? <Pressable onPress={() => setBrowser(true)} hitSlop={8} style={styles.headerIcon} accessibilityLabel={handoff ? 'The browser is waiting for you' : state?.browser ? "Open the PC's browser" : 'Browser off'}>
+            <Feather name="globe" size={20} color={handoff ? C.accent : C.dim} style={handoff ? null : { opacity: 0.45 }} />
+            {handoff ? <View style={{ position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: 5, backgroundColor: C.fail }} /> : null}
+          </Pressable> : <View style={styles.headerIcon} />}
         </View>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}

@@ -36,6 +36,7 @@
         "filter": [
           "*.py",
           "requirements-web.txt",
+          "requirements-voice.txt",
           "coding/**",
           "web/**",
           "desktop/ui/**",

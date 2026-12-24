@@ -47,6 +47,10 @@ echo "== Pacchetto $TARGET =="
 echo "Pronto in $ROOT/desktop/release/"
 
 if [ "$INSTALL" = 1 ] && [ "$TARGET" = linux ]; then
+  # The server keeps running after the window is closed: stop it, or the old version would stay up.
+  pkill -f 'PrivateAgent.AppImage' 2>/dev/null || true
+  pkill -f '([Pp]rivate.[Aa]gent).*/(server|web-bridge|voice_service)\.py' 2>/dev/null || true
+  pkill -f 'opencode.*serve --hostname 127.0.0.1 --port 4096' 2>/dev/null || true
   # shellcheck disable=SC2012  # newest file first; the names are our own build outputs
   APPIMAGE="$(ls -t "$ROOT"/desktop/release/*.AppImage | head -1)"
   OPT="$HOME/.local/opt/private-agent"

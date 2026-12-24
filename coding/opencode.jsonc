@@ -61,6 +61,8 @@
     { "action": "external_directory", "resource": "*", "effect": "ask" },
     { "action": "subagent", "resource": "*", "effect": "deny" },
     { "action": "subagent", "resource": "research", "effect": "allow" },
-    { "action": "web_project_note", "resource": "*", "effect": "allow" }
+    { "action": "web_project_note", "resource": "*", "effect": "allow" },
+    { "action": "browser", "resource": "*", "effect": "deny" },
+    { "action": "browser_*", "resource": "*", "effect": "deny" }
   ]
 }

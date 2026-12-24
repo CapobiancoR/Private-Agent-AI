@@ -9,6 +9,7 @@ import hmac
 import json
 import re
 import secrets
+import socket
 import time
 from pathlib import Path
 from urllib.error import HTTPError
@@ -17,6 +18,7 @@ from urllib.request import Request, urlopen
 import live
 import memory_store
 import modes
+import push
 import vault
 
 ROOT = Path(__file__).resolve().parent
@@ -60,6 +62,10 @@ RULES = [
         ("subagent", "*", "deny"),
         ("subagent", "research", "allow"),
         ("skill", "browser", "deny"),
+        # OpenCode's built-in browser_* tools bypass web_proxy (no protected logins, no mirroring on the
+        # phone) and fail without its desktop app: the only browser is web_browser_*.
+        ("browser", "*", "deny"),
+        ("browser_*", "*", "deny"),
     )
 ]
 
@@ -245,6 +251,17 @@ def browser_control(path, body):
     raise CodingError("The browser is not open yet: it opens when Qwen uses it.", 404)
 
 
+def browser_open():
+    """True if the agent is using the browser (the proxy is alive)."""
+    for record in (STATE / "browser" / "control").glob("*.json"):
+        try:
+            with socket.create_connection(("127.0.0.1", json.loads(record.read_text(encoding="ascii"))["port"]), 0.3):
+                return True
+        except (OSError, ValueError, KeyError):
+            record.unlink(missing_ok=True)
+    return False
+
+
 def tool_input(request, messages):
     call = (request.get("source") or {}).get("id")
     for message in messages:
@@ -273,36 +290,52 @@ def pending_for(session, family):
     ]
 
 
+def settle(owner, session, pending):
+    """Answers the requests the mode can decide on its own; returns the ones left to you."""
+    mode, allowed = modes.get(session), modes.grants().get(session, [])
+    if not pending or (mode == "manuale" and not allowed):
+        return pending
+    folder = opencode("GET", f"/api/session/{session}")["location"]["directory"]
+    messages = opencode("GET", f"/api/session/{owner}/message?order=desc&limit=10") or []
+    left = []
+    for request in pending:
+        decision = modes.decide(mode, request["action"], request.get("resources", []), tool_input(request, messages), folder, allowed)
+        # Re-read right before: if you switched back to manual in the meantime, it does not decide.
+        if not decision or modes.get(session) != mode:
+            left.append(request)
+            continue
+        reason = {}
+        if decision == "reject":
+            reason["message"] = "Not allowed in automatic mode (destructive or reserved). Do not ask: carry on another way."
+        try:
+            opencode("POST", f"/api/session/{owner}/permission/{request['id']}/reply", {"decision": decision, **reason})
+        except CodingError:
+            pass  # already decided by the other check
+    return left
+
+
+notified = set()
+
+
+def announce_handoff(owner, pending):
+    """A notification on the phone when the browser waits for you (needs chat-state/push.json)."""
+    for request in pending:
+        if request["action"] == "web_ask_user" and request["id"] not in notified:
+            notified.add(request["id"])
+            push.notify(True, owner, body="The PC's browser is waiting for you.")
+
+
 def auto_approve():
     """Answers the requests of sessions in auto or free mode, even if the app is closed."""
     while True:
         time.sleep(1)
         try:
-            chosen = modes.load()
-            allowed = modes.grants()
-            if not chosen and not allowed:
-                continue
             for owner, session in parents(set(opencode("GET", "/api/session/active") or {})).items():
-                if session not in chosen and session not in allowed:
-                    continue
                 pending = opencode("GET", f"/api/session/{owner}/permission") or []
-                if not pending:
-                    continue
-                folder = opencode("GET", f"/api/session/{session}")["location"]["directory"]
-                messages = opencode("GET", f"/api/session/{owner}/message?order=desc&limit=10") or []
-                for request in pending:
-                    mode = chosen.get(session, "manuale")
-                    if modes.approve(
-                        mode,
-                        request["action"],
-                        request.get("resources", []),
-                        tool_input(request, messages),
-                        folder,
-                        allowed.get(session, []),
-                    ):
-                        # Re-read right before: if you switched back to manual in the meantime, it does not approve.
-                        if modes.get(session) == mode:
-                            opencode("POST", f"/api/session/{owner}/permission/{request['id']}/reply", {"decision": "once"})
+                announce_handoff(owner, pending)
+                settle(owner, session, pending)
+        except CodingError:
+            time.sleep(5)
         except Exception as exc:
             print("auto mode:", str(exc)[:200], flush=True)
             time.sleep(5)
@@ -439,10 +472,15 @@ def handle(path, body):
         family = parents(set(opencode("GET", "/api/session/active") or {}))
         active = set(family.values())
         pending = pending_for(session, family)
+        left = []
+        for owner in dict.fromkeys(owner for owner, _ in pending):
+            left += [(owner, request) for request in settle(owner, session, [p for o, p in pending if o == owner])]
+        pending = left
         if session not in active:
             live.mark(session, False)  # la stai guardando
         return {
             "mode": modes.get(session),
+            "browser": browser_open(),
             "busy": session in active,
             "live": live.view(session, len(active - {session})) if session in active else None,
             "items": timeline(list(reversed(messages))),

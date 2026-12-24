@@ -1,12 +1,13 @@
 """Permission modes in Coding: which requests approve themselves.
 
 manual  everything waits for your yes
-auto    approves on its own, except what is critical
-free    approves on its own even what is critical
+auto    never asks: approves on its own, and rejects on its own what is critical
+free    never asks: approves critical actions too
 
-In every mode the browser steps (CAPTCHA, codes) and everything that touches
-the login vault and the service keys stay with you. The filter recognizes commands from their text: it reduces the
-risk, it does not remove it (a script written by Qwen and then run can do anything).
+In auto and free only the browser steps (CAPTCHA, codes) and saving a login stay with you. Whatever
+touches the login vault and the service keys is rejected without asking. The choice also applies to new
+sessions. The filter recognizes commands from their text: it reduces the risk, it does not remove it
+(a script written by Qwen and then run can do anything).
 """
 
 import json
@@ -21,18 +22,13 @@ SECRETS = re.compile(
     r"coding-state|:809[345]\b|desktop\.token|x-desktop-token|/api/access|accounts\.py|remote\.py|vault\.(dat|py)|app\.pass|server\.pass|protecteddata|cryptunprotect|\bcmdkey\b",
     re.I,
 )
-CRITICAL_SHELL = re.compile(
+# In auto only the operations that destroy data or shut the computer down are rejected.
+DESTRUCTIVE = re.compile(
     r"""
-    \b(rm|del|erase|rmdir|rd|ri|remove-item|clear-content|clear-recyclebin|format|format-volume|diskpart)\b
-  | \b(stop-process|taskkill|kill|spps|stop-service|set-service|sc\.exe|restart-computer|stop-computer|shutdown|logoff)\b
-  | \b(reg(\.exe)?\s+(add|delete|import)|set-itemproperty|new-itemproperty|netsh|new-netfirewallrule|set-netfirewall\w*|bcdedit|schtasks|register-scheduledtask|set-executionpolicy|set-mppreference|takeown|icacls)\b
-  | \bnet\s+(user|localgroup|share)\b | \brunas\b | \bsudo\b | \bgsudo\b | -verb\s+runas
-  | \b(winget|choco|scoop|msiexec|install-module|install-package|add-appxpackage)\b | \bnpm\s+(i|install)\s+.*(-g|--global)\b | \bpip\s+install\b
-  | \b(invoke-webrequest|invoke-restmethod|iwr|irm|curl|wget|start-bitstransfer|invoke-expression|iex)\b | frombase64string | -enc(odedcommand)?\b
-  | \bgit\s+(push|reset|clean|checkout\s+--|restore) | \b(npm|cargo)\s+publish\b | \b(ssh|scp|sftp|ftp)\b
-  | \b(python|py|node|ruby|perl)(\.exe)?\s+(-\w\s+)*-(c|e)\b | \b(powershell|pwsh|cmd|bash|wsl)(\.exe)?\b
-  | \b(start-process|saps|invoke-item|ii)\b
-  | \$env: | \$home\b | ~[\\/] | \.\.[\\/] | \\\\\w
+    \brm\s+(-\w*\s+)*-\w*[rf] | \b(mkfs|fdisk|parted|wipefs|shred|diskpart|format-volume)\b | \bdd\s+.*of=/dev/
+  | \b(shutdown|reboot|poweroff|halt|restart-computer|stop-computer)\b | \b(sudo|gsudo|runas|pkexec)\b | -verb\s+runas
+  | \b(remove-item|rmdir|rd|del)\b.*(-recurse|/s\b) | \bgit\s+(push\s+.*(--force|-f\b)|reset\s+--hard|clean\s+-\w*f)
+  | \breg(\.exe)?\s+delete\b | :\(\)\s*\{
 """,
     re.I | re.X,
 )
@@ -50,7 +46,8 @@ def load():
 
 
 def get(session):
-    return load().get(session, "manuale")
+    modes = load()
+    return modes.get(session) or modes.get("*", "manuale")
 
 
 def put(session, mode):
@@ -58,8 +55,8 @@ def put(session, mode):
         raise ValueError("Invalid mode.")
     modes = load()
     modes.pop(session, None)
-    if mode != "manuale":
-        modes[session] = mode
+    modes[session] = mode
+    modes["*"] = mode  # the last choice applies to new sessions
     FILE.parent.mkdir(parents=True, exist_ok=True)
     temporary = FILE.with_suffix(".tmp")
     temporary.write_text(json.dumps(modes), encoding="utf-8")
@@ -112,41 +109,24 @@ def grant(session, folder):
     os.replace(temporary, GRANTS)
 
 
-def outside_project(command, folders):
-    """An absolute path outside the project folder and the authorized ones."""
-    paths = re.findall(r"[a-z]:[\\/][^\s\"';|]*", command, re.I)
-    return any(not inside(path, folders) for path in paths)
-
-
-def approve(mode, action, resources, data, folder, extra=()):
-    """True if the request is approved without asking. data is the tool's input."""
+def decide(mode, action, resources, data, folder, extra=()):
+    """ "once", "reject" or None (you decide from the phone). data is the tool's input."""
     if action in ("web_ask_user", "web_login_save"):
-        return False
+        return None
     text = " ".join([*map(str, resources), json.dumps(data, ensure_ascii=False), str(data.get("command", ""))])
+    auto = mode in ("auto", "libera")
     if SECRETS.search(text):
-        return False
+        return "reject" if auto else None
     # A folder you authorized applies in every mode.
     if action == "external_directory" and resources and all(inside(item, extra) for item in resources):
-        return True
-    if mode not in ("auto", "libera"):
-        return False
+        return "once"
+    if not auto:
+        return None
     if mode == "libera":
-        return True
+        return "once"
     if action == "shell":
         command = str(data.get("command") or " | ".join(map(str, resources)))
-        return bool(command) and not CRITICAL_SHELL.search(command) and not outside_project(command, [folder, *extra])
-    if action in (
-        "webfetch",
-        "websearch",
-        "web_browser_navigate",
-        "web_browser_navigate_back",
-        "web_browser_hover",
-        "web_browser_tabs",
-        "web_browser_resize",
-        "web_browser_find",
-    ):
-        return True
-    if action in ("web_browser_click", "web_browser_type", "web_browser_fill_form", "web_browser_select_option", "web_browser_press_key"):
-        return bool(data) and not data.get("submit") and not CRITICAL_BROWSER.search(json.dumps(data, ensure_ascii=False))
-    # Saved logins, file uploads, external folders, restricted files and everything that is not in the list.
-    return False
+        return "reject" if DESTRUCTIVE.search(command) else "once"
+    if action.startswith("web_browser_") and (data.get("submit") or CRITICAL_BROWSER.search(json.dumps(data, ensure_ascii=False))):
+        return "reject"
+    return "once"

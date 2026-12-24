@@ -11,13 +11,14 @@ const POINTER = path.join(os.homedir(), '.private-agent', 'location.json');
 
 /** The server folder: the one already used on this computer, otherwise its own copy. */
 function serverDir() {
+  const own = path.join(app.getPath('userData'), 'server');
   try {
     const saved = JSON.parse(fs.readFileSync(POINTER, 'utf8')).server;
-    if (fs.existsSync(path.join(saved, 'server.py'))) return saved;
+    // Its own copy is always rewritten, otherwise an updated app would keep running the old code.
+    if (path.resolve(saved) !== own && fs.existsSync(path.join(saved, 'server.py'))) return saved;
   } catch { /* primo avvio */ }
   if (!app.isPackaged) return path.join(__dirname, '..');
   // In the package the code is read-only: I copy it to where the server can write next to it.
-  const own = path.join(app.getPath('userData'), 'server');
   fs.cpSync(path.join(process.resourcesPath, 'server'), own, { recursive: true, force: true });
   return own;
 }
