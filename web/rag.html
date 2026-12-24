@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Agent · Documents</title>
+<style>
+  body { background:#17181c; color:#ececec; font:15px/1.55 system-ui,sans-serif; max-width:680px; margin:0 auto; padding:24px 18px 60px; }
+  h1 { font-size:21px; } h2 { font-size:16px; margin-top:30px; }
+  label { display:block; margin:12px 0 4px; color:#a9acb3; font-size:13px; }
+  input, select { width:100%; box-sizing:border-box; background:#22242a; color:inherit; border:1px solid #3a3d45; border-radius:10px; padding:10px; font:inherit; }
+  button { background:#c8e06c; color:#171a10; border:0; border-radius:10px; padding:10px 16px; font-weight:700; margin-top:14px; cursor:pointer; }
+  button.plain { background:#2c2f36; color:inherit; margin:0 0 0 8px; padding:6px 12px; }
+  .kb { border:1px solid #2d3037; border-radius:12px; padding:12px 14px; margin-top:12px; } .note { color:#a9acb3; font-size:13px; } #message { color:#c8e06c; min-height:22px; }
+</style>
+<h1>Documents e knowledge base</h1>
+<p class="note">The chat consults these knowledge bases on its own when the question is about your documents. Every type has its own specialized agent.</p>
+<p id="message" role="status"></p>
+<h2>New knowledge base</h2>
+<label for="name">Name</label><input id="name">
+<label for="profile">Tipo</label><select id="profile"></select><p class="note" id="when"></p>
+<label for="purpose">What it is for (helps the chat choose, optional)</label><input id="purpose" placeholder="Contratti di locazione e fornitura 2020-2025">
+<button id="create">Crea</button>
+<h2>Le tue knowledge base</h2><div id="kbs"></div>
+<input id="file" type="file" multiple hidden>
+<script>
+const $ = (id) => document.getElementById(id); let pick;
+async function call(body) {
+  const r = await fetch('/api/rag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json(); if (!r.ok) { $('message').textContent = d.error; throw new Error(d.error); }
+  $('message').textContent = d.error || (body.action && body.action !== 'list' ? 'Done.' : ''); render(d); return d;
+}
+function add(p, tag, text) { const n = document.createElement(tag); n.textContent = text; p.appendChild(n); return n; }
+function btn(p, label, fn) { const b = add(p, 'button', label); b.className = 'plain'; b.onclick = fn; return b; }
+function render(d) {
+  if (!$('profile').options.length) for (const p of d.profiles) $('profile').add(new Option(p.name, p.id));
+  $('profile').onchange = () => { $('when').textContent = (d.profiles.find((p) => p.id === $('profile').value) || {}).when || ''; }; $('profile').onchange();
+  $('kbs').replaceChildren();
+  for (const kb of d.kbs) {
+    const box = add($('kbs'), 'div', ''); box.className = 'kb';
+    const type = (d.profiles.find((p) => p.id === kb.profile) || {}).name;
+    add(box, 'strong', kb.name); add(box, 'div', `${type} · ${kb.documents} documents · ${kb.chunks} steps${kb.running ? ' · analysis running…' : ''}${kb.failed ? ` · ${kb.failed} non riusciti` : ''}`).className = 'note';
+    btn(box, 'Add file', () => { pick = kb.id; $('file').click(); });
+    btn(box, 'Documents', () => call({ action: 'list', kb: kb.id }).then((x) => { const l = add(box, 'div', ''); for (const doc of x.documents || []) { const row = add(l, 'div', `${doc.name} · ${doc.run}`); row.className = 'note'; btn(row, 'Remove', () => confirm('Remove the document?') && call({ action: 'delete_document', id: kb.id, document: doc.id, kb: kb.id })); } }));
+    btn(box, 'Delete KB', () => confirm('Delete the knowledge base and all its documents?') && call({ action: 'delete', id: kb.id }));
+  }
+}
+$('create').onclick = () => call({ action: 'create', name: $('name').value, profile: $('profile').value, purpose: $('purpose').value }).then(() => { $('name').value = ''; $('purpose').value = ''; });
+$('file').onchange = async () => {
+  for (const file of $('file').files) {
+    $('message').textContent = `Uploading ${file.name}…`;
+    const data = btoa(Array.from(new Uint8Array(await file.arrayBuffer()), (b) => String.fromCharCode(b)).join(''));
+    try { await call({ action: 'upload', id: pick, name: file.name, data }); } catch (e) { break; }
+  }
+  $('file').value = ''; $('message').textContent = 'Uploaded: analysis starts on its own and may take a few minutes.';
+};
+call({ action: 'list' }).catch(() => {});
+</script>
+</html>

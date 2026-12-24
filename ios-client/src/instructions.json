@@ -1,0 +1,28 @@
+[
+  {
+    "title": "Tailscale (default)",
+    "intro": "A private network between your devices. Nothing is exposed to the Internet.",
+    "steps": [
+      "Install Tailscale on the computer (tailscale.com/download) and on the phone (App Store).",
+      "Sign in to both with the same account.",
+      "On the computer start the model and open the Private Agent desktop app (or: python server.py).",
+      "The computer's address is http:// followed by its Tailscale address (it starts with 100.) and :8090.",
+      "On the iPhone, open Settings in the app and type that address.",
+      "Away from home it works the same: Tailscale just has to be on on the phone and the computer has to be on."
+    ]
+  },
+  {
+    "title": "Cloudflare (optional)",
+    "intro": "A public https address. You need your own domain on Cloudflare. Whoever gets in can use your computer: enable it only if you need it.",
+    "note": "The iPhone app does not support Google sign-in yet, so for now use Tailscale away from home. Here you can prepare the computer.",
+    "steps": [
+      "On the computer install cloudflared: winget install Cloudflare.cloudflared (Mac: brew install cloudflared; Linux: Cloudflare's package).",
+      "In the Cloudflare dashboard open Zero Trust, Networks, Tunnels and create a new tunnel, separate from those of other sites.",
+      "Add a public name (for example agent.yourdomain.com) pointing to HTTP 127.0.0.1:8093.",
+      "Copy the tunnel token and paste it into the computer's Settings page, never into a chat.",
+      "In Google Cloud, Credentials, create an iOS OAuth client (with your app's bundle id) and a Desktop one. Enter your Google address and the two client IDs on the same page.",
+      "Choose Cloudflare and save. Every new device must then be approved on the computer with the code it shows.",
+      "Coding from outside stays off until you turn it on. To go back, choose Tailscale again."
+    ]
+  }
+]

@@ -1,0 +1,47 @@
+# Pesi del modello e runtime
+model/
+*.gguf
+web-deps/
+
+# Dipendenze, build e cache
+node_modules/
+__pycache__/
+*.pyc
+.expo/
+dist/
+ios-client/ios/
+ios-client/android/
+
+# File locali
+*.log
+*.pid
+backup-pre-claude/
+.claude/
+.env*
+!.env.example
+
+# Chiavi e certificati
+*.p8
+*.p12
+*.pem
+*.key
+*.jks
+*.mobileprovision
+
+# App desktop
+desktop/ui/
+desktop/release/
+
+# In-progress answers and notifications (contain chat text)
+chat-state/
+
+# Working copies
+backup-pre-*/
+
+# Local user data (never in the repo)
+.run/
+rag-data/
+rag-models/
+rag.bin
+coding-state/
+memory-state/

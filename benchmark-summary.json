@@ -1,0 +1,63 @@
+{
+  "model": "Qwen4-35B-A3B Q4_K_M",
+  "runtime": "llama.cpp b13132 CUDA 12.4",
+  "gpu": "NVIDIA GeForce RTX 4090 Laptop GPU, 16 GiB",
+  "ram_gib": 64,
+  "context": 8192,
+  "parallel_slots": 1,
+  "generated_tokens_per_request": 512,
+  "measured_repeats": 3,
+  "cpu_moe_share": 0,
+  "results": [
+    {
+      "mode": "base",
+      "cache_mib": 4096,
+      "decode_median_tok_s": 69.51,
+      "decode_min_tok_s": 69.34,
+      "decode_max_tok_s": 71.79,
+      "prompt_median_tok_s": 438.99,
+      "cache_hit_rate_percent": 89.9,
+      "cpu_experts": 0
+    },
+    {
+      "mode": "base",
+      "cache_mib": 6144,
+      "decode_median_tok_s": 81.95,
+      "decode_min_tok_s": 81.77,
+      "decode_max_tok_s": 82.07,
+      "prompt_median_tok_s": 464.26,
+      "cache_hit_rate_percent": 94.95,
+      "cpu_experts": 0
+    },
+    {
+      "mode": "base",
+      "cache_mib": 8192,
+      "decode_median_tok_s": 86.38,
+      "decode_min_tok_s": 86.24,
+      "decode_max_tok_s": 86.81,
+      "prompt_median_tok_s": 479.84,
+      "cache_hit_rate_percent": 97.25,
+      "cpu_experts": 0
+    },
+    {
+      "mode": "mtp_q4_0",
+      "cache_mib": 8192,
+      "decode_median_tok_s": 90.72,
+      "decode_min_tok_s": 90.69,
+      "decode_max_tok_s": 90.82,
+      "cache_hit_rate_percent": 96.1,
+      "cpu_experts": 0
+    },
+    {
+      "mode": "mtp_q4_0",
+      "cache_mib": 10240,
+      "decode_median_tok_s": 94.39,
+      "decode_min_tok_s": 93.75,
+      "decode_max_tok_s": 96.01,
+      "prompt_median_tok_s": 499.4,
+      "cache_hit_rate_percent": 97.93,
+      "cpu_experts": 0,
+      "mtp_acceptance_tokens": 268
+    }
+  ]
+}

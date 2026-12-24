@@ -1,0 +1,6 @@
+cache_hit_rate_percent,cache_mib,cpu_experts,decode_max_tok_s,decode_median_tok_s,decode_min_tok_s,mode,mtp_acceptance_tokens,prompt_median_tok_s
+89.9,4096,0,71.79,69.51,69.34,base,,438.99
+94.95,6144,0,82.07,81.95,81.77,base,,464.26
+97.25,8192,0,86.81,86.38,86.24,base,,479.84
+96.1,8192,0,90.82,90.72,90.69,mtp_q4_0,,
+97.93,10240,0,96.01,94.39,93.75,mtp_q4_0,268,499.4

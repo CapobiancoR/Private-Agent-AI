@@ -1,0 +1,84 @@
+{
+  "name": "private-agent-desktop",
+  "productName": "Private Agent",
+  "version": "1.0.0",
+  "description": "Private Agent for Windows, Linux and macOS",
+  "author": {
+    "name": "Private Agent",
+    "email": "noreply@example.invalid"
+  },
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "ui": "cd ../ios-client && npx expo export --platform web --output-dir ../desktop/ui",
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "dist:linux": "electron-builder --linux AppImage deb tar.gz --publish never",
+    "dist:mac": "electron-builder --mac zip --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.example.privateagent.desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "server",
+        "filter": [
+          "*.py",
+          "requirements-web.txt",
+          "coding/**",
+          "web/**",
+          "desktop/ui/**",
+          "ios-client/src/instructions.json",
+          "!**/__pycache__/**",
+          "!web-deps/**"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Needed to dictate messages and talk to your assistant."
+      }
+    },
+    "linux": {
+      "category": "Utility",
+      "icon": "../ios-client/assets/icon.png",
+      "synopsis": "Il tuo assistente privato",
+      "maintainer": "Private Agent <noreply@example.invalid>",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "Private Agent"
+        }
+      }
+    },
+    "win": {
+      "signAndEditExecutable": false,
+      "target": "nsis"
+    },
+    "icon": "../ios-client/assets/icon.png",
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true
+    }
+  },
+  "homepage": "https://github.com/CapobiancoR/Private-Agent-AI",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CapobiancoR/Private-Agent-AI"
+  }
+}

@@ -1,0 +1,38 @@
+// Configuration of the Coding service used by the app. start-coding.ps1 copies it outside the project.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "local/qwen4",
+  "providers": {
+    "local": {
+      "name": "Qwen locale",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+      "models": { "qwen4": { "modelID": "qwen4-local", "name": "Qwen4 35B locale", "limit": { "context": 131072, "output": 16000 } } }
+    }
+  },
+  // Browser: official Playwright MCP on Edge (separate profile), behind web_proxy.py which handles the logins.
+  "mcp": {
+    "servers": {
+      "web": {
+        "type": "local",
+        "codemode": false,
+        "command": ["C:/Python312/python.exe", "D:/LLM-on-premise/Qwen4-35B-A3B/web_proxy.py"]
+      }
+    }
+  },
+  // The last matching rule wins. Inside the project reading and editing are free;
+  // commands, other folders and network ask for confirmation on the phone.
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "ask" },
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "read", "resource": "*.env", "effect": "ask" },
+    { "action": "read", "resource": "*.env.*", "effect": "ask" },
+    { "action": "glob", "resource": "*", "effect": "allow" },
+    { "action": "grep", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*opencode.json*", "effect": "ask" },
+    { "action": "edit", "resource": "*.opencode*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" }
+  ]
+}

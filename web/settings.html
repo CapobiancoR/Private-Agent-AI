@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Agent · Settings</title>
+<style>
+  body { background:#17181c; color:#ececec; font:15px/1.55 system-ui,sans-serif; max-width:640px; margin:0 auto; padding:24px 18px 60px; }
+  h1 { font-size:21px; } h2 { font-size:16px; margin-top:32px; }
+  label { display:block; margin:12px 0 4px; color:#a9acb3; font-size:13px; }
+  input, textarea, select { width:100%; box-sizing:border-box; background:#22242a; color:inherit; border:1px solid #3a3d45; border-radius:10px; padding:10px; font:inherit; }
+  button { background:#c8e06c; color:#171a10; border:0; border-radius:10px; padding:10px 16px; font-weight:700; margin-top:14px; cursor:pointer; }
+  button.plain { background:#2c2f36; color:inherit; margin:0 0 0 8px; padding:6px 12px; }
+  .note { color:#a9acb3; font-size:13px; } #message { color:#c8e06c; min-height:22px; }
+</style>
+<h1>Server settings</h1>
+<label for="key">Coding key (needed to change anything; it is in coding-state/app.pass)</label>
+<input id="key" type="password" autocomplete="off">
+<p id="message" role="status"></p>
+
+<h2>Accesso da fuori</h2>
+<label for="mode">Come ci si collega</label>
+<select id="mode"><option value="tailscale">Tailscale (default)</option><option value="cloudflare">Tailscale and also Cloudflare</option></select>
+<label for="hostname">Public name</label><input id="hostname" placeholder="agent.tuodominio.com">
+<label for="token">Tunnel token</label><input id="token" type="password" autocomplete="off">
+<label for="email">Your Google address</label><input id="email" type="email">
+<label for="ids">Google client IDs, one per line</label><textarea id="ids" rows="3"></textarea>
+<button id="save">Save</button>
+<p class="note" id="state"></p>
+
+<h2>Dispositivi</h2>
+<div id="devices"></div>
+<button id="coding"></button>
+
+<h2>Istruzioni</h2>
+<div id="instructions"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state;
+async function call(body) {
+  const response = await fetch('/api/access', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Coding-Key': $('key').value }, body: JSON.stringify(body) });
+  const data = await response.json();
+  if (!response.ok) { $('message').textContent = data.error; return; }
+  $('message').textContent = body.action ? 'Done.' : '';
+  render(data);
+}
+function add(parent, tag, text) { const node = document.createElement(tag); node.textContent = text; parent.appendChild(node); return node; }
+function render(data) {
+  state = data;
+  $('mode').value = data.mode; $('hostname').value = data.hostname; $('email').value = data.email; $('ids').value = data.client_ids.join('\n');
+  $('token').value = ''; $('token').placeholder = data.has_token ? 'Saved (empty: keep the current one)' : '';
+  $('state').textContent = (data.cloudflared ? 'cloudflared installato' : 'cloudflared not installed') + ' · tunnel ' + (data.running ? 'on' : 'off');
+  $('coding').textContent = data.remote_coding ? 'Spegni Coding da fuori' : 'Accendi Coding da fuori';
+  $('devices').replaceChildren();
+  if (!data.devices.length) add($('devices'), 'p', 'No device connected from the Internet.');
+  for (const device of data.devices) {
+    const line = add($('devices'), 'p', `${device.name} · code ${device.code} · ${device.approved ? 'approved' : 'waiting'}`);
+    for (const [label, action] of [...(device.approved ? [] : [['Approva', 'approve']]), ['Remove', 'revoke']]) {
+      const button = add(line, 'button', label); button.className = 'plain'; button.onclick = () => call({ action, code: device.code });
+    }
+  }
+  $('instructions').replaceChildren();
+  for (const part of data.instructions) {
+    add($('instructions'), 'h3', part.title); add($('instructions'), 'p', part.intro);
+    if (part.note) add($('instructions'), 'p', part.note).className = 'note';
+    const list = add($('instructions'), 'ol', '');
+    for (const step of part.steps) add(list, 'li', step);
+  }
+}
+$('save').onclick = () => call({ action: 'save', mode: $('mode').value, hostname: $('hostname').value, tunnel_token: $('token').value, email: $('email').value, client_ids: $('ids').value.split('\n') });
+$('coding').onclick = () => call({ action: 'coding', on: !state.remote_coding });
+call({});
+</script>
+</html>

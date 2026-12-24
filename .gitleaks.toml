@@ -1,0 +1,9 @@
+title = "Private Agent gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholders and docs"
+paths = ['''\.env\.example$''', '''package-lock\.json$''']
+regexes = ['''qwen_conversations_v1''', '''your-server\.your-tailnet\.ts\.net''', '''com\.example\.''', '''YOURTEAMID''']
